@@ -1098,35 +1098,6 @@ namespace Shelf
             return found;
         }
 
-        /// <summary>
-        /// A test: what the Xbox lets the app see of a disc in the drive. Lists each drive the app can open, and whether it
-        /// looks like a DVD (VIDEO_TS), a Blu-ray (BDMV), and whether it is copy-protected (AACS on Blu-ray). Nothing is
-        /// copied and no protection is touched.
-        /// </summary>
-        public static async Task<string> DiscCheckAsync()
-        {
-            var lines = new List<string>();
-            IReadOnlyList<Windows.Storage.StorageFolder> drives;
-            try { drives = await Windows.Storage.KnownFolders.RemovableDevices.GetFoldersAsync(); }
-            catch (Exception e) { return "The Xbox didn't let Shelf look at its drives (" + e.Message + ")."; }
-            foreach (var d in drives)
-            {
-                string kind = "a drive";
-                try
-                {
-                    var names = (await d.GetFoldersAsync()).Select(x => x.Name.ToUpperInvariant()).ToList();
-                    if (names.Contains("BDMV")) kind = names.Contains("AACS") ? "a Blu-ray (copy-protected: AACS)" : "a Blu-ray without copy protection";
-                    else if (names.Contains("VIDEO_TS")) kind = "a DVD (store-bought DVDs are copy-protected with CSS)";
-                    else kind = "a drive with " + names.Count + " folders";
-                }
-                catch { kind = "a drive Shelf can't open"; }
-                lines.Add("• " + d.DisplayName + ": " + kind);
-            }
-            return lines.Count == 0
-                ? "Shelf can't see a disc. The Xbox only lets apps open USB drives, not the disc drive. For DVDs and Blu-rays use the Blu-ray Player app from the Microsoft Store."
-                : "What Shelf can see:\n" + string.Join("\n", lines);
-        }
-
         /// <summary>Movies, TV Shows or Sports, from the file name.</summary>
         public static string FolderFor(string name)
         {

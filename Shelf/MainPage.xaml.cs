@@ -169,13 +169,10 @@ namespace Shelf
                                             : "Over Wi-Fi (slower for big files): on your phone or computer, open " + address + " and choose Movies, TV Shows or Sports."),
                 },
                 PrimaryButtonText = "Import from USB",
-                SecondaryButtonText = "Check for a disc",
                 CloseButtonText = "Close",
                 DefaultButton = ContentDialogButton.Primary,
             };
-            var choice = await dialog.ShowAsync();
-            if (choice == ContentDialogResult.Primary) await ImportUsbAsync();
-            else if (choice == ContentDialogResult.Secondary) await new MessageDialog(await UsbImport.DiscCheckAsync(), "Disc check").ShowAsync();
+            if (await dialog.ShowAsync() == ContentDialogResult.Primary) await ImportUsbAsync();
         }
 
         /// <summary>Copies every video on the USB drive(s) into the library, showing progress; Cancel stops it.</summary>
