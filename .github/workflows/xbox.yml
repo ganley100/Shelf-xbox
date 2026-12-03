@@ -40,15 +40,36 @@ jobs:
       - name: PC game engine (Tiramisu)
         run: |
           try {
-            $rels = Invoke-RestMethod -Headers @{ "User-Agent" = "shelf-build" } "https://api.github.com/repos/ganley100/Tiramisu-cg/releases?per_page=30"
-            $rel = $rels | Where-Object { $_.tag_name -like "engine-v*" } | Select-Object -First 1
-            if (-not $rel) { throw "no engine-v* release yet" }
-            $asset = $rel.assets | Where-Object { $_.name -eq "tiramisu-layout.zip" } | Select-Object -First 1
-            if (-not $asset) { throw "$($rel.tag_name) has no tiramisu-layout.zip" }
-            Invoke-WebRequest -UseBasicParsing -OutFile engine.zip $asset.browser_download_url
+            $tag = $null
+            try {
+              $rels = Invoke-RestMethod -Headers @{ "User-Agent" = "shelf-build" } "https://api.github.com/repos/ganley100/Tiramisu-cg/releases?per_page=30"
+              $rel = $rels | Where-Object { $_.tag_name -like "engine-v*" } | Select-Object -First 1
+              $asset = $rel.assets | Where-Object { $_.name -eq "tiramisu-layout.zip" } | Select-Object -First 1
+              if ($asset) { Invoke-WebRequest -UseBasicParsing -OutFile engine.zip $asset.browser_download_url; $tag = $rel.tag_name }
+            } catch { Write-Host "No engine release: $_" }
+            if (-not $tag) {
+              # Else the engine-layout branch: tiramisu-layout.zip, or its parts (.000, .001, …) joined in order.
+              git clone --depth 1 -b engine-layout https://github.com/ganley100/Tiramisu-cg engine-src
+              if ($LASTEXITCODE -ne 0) { throw "no engine-v* release and no engine-layout branch yet" }
+              if (Test-Path engine-src/tiramisu-layout.zip) { Copy-Item engine-src/tiramisu-layout.zip engine.zip }
+              else {
+                $parts = Get-ChildItem engine-src -Filter "tiramisu-layout.zip.*" | Sort-Object Name
+                if (-not $parts) { throw "engine-layout branch has no tiramisu-layout.zip" }
+                $out = [IO.File]::Create("$PWD\engine.zip")
+                foreach ($p in $parts) { $in = [IO.File]::OpenRead($p.FullName); $in.CopyTo($out); $in.Dispose() }
+                $out.Dispose()
+              }
+              $v = if (Test-Path engine-src/VERSION) { (Get-Content engine-src/VERSION -Raw).Trim() } else { "branch" }
+              $tag = "engine-$v"
+            }
             Expand-Archive engine.zip Shelf/Engine -Force
+            # A zip with one top folder (layout\…): its contents go to Engine itself.
+            $exe = Get-ChildItem Shelf/Engine -Recurse -Filter tiramisu.exe | Select-Object -First 1
+            if ($exe -and $exe.Directory.FullName -ne (Resolve-Path Shelf/Engine).Path) {
+              Get-ChildItem $exe.Directory.FullName -Force | Move-Item -Destination Shelf/Engine -Force
+            }
             if (-not (Test-Path Shelf/Engine/tiramisu.exe)) { throw "tiramisu.exe missing from the layout" }
-            "ENGINE=$($rel.tag_name)" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+            "ENGINE=$tag" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
             $m = "Shelf/Package.appxmanifest"
             $app = @'
               <Application Id="Engine" Executable="tiramisu.exe" EntryPoint="tiramisu.App">
@@ -64,7 +85,7 @@ jobs:
               </Application>
           '@
             (Get-Content $m -Raw).Replace("  </Applications>", "$app  </Applications>") | Set-Content $m -Encoding UTF8
-            Write-Host "Engine $($rel.tag_name) added"
+            Write-Host "Engine $tag added"
             Get-ChildItem Shelf/Engine | Select-Object Name, Length
           } catch { Write-Warning "Building without the PC game engine: $_"; Remove-Item -Recurse -Force Shelf/Engine -ErrorAction SilentlyContinue }
 

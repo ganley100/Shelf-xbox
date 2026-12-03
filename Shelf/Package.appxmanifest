@@ -58,5 +58,7 @@
     <!-- The Tiramisu PC game engine: games are x64 code loaded at run time, with the Game memory envelope. -->
     <rescap:Capability Name="expandedResources" />
     <rescap:Capability Name="inputForegroundObservation" />
+    <!-- The engine's "copy a game disc" (CD-ROM interface). -->
+    <DeviceCapability Name="53f56308-b6bf-11d0-94f2-00a0c91efb8b" />
   </Capabilities>
 </Package>

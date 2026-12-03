@@ -107,7 +107,7 @@
   <!-- Shelf Ultimate Edition: the Tiramisu PC game engine (tiramisu.exe and its files), put in Engine\ by the build
        workflow from the Tiramisu release, lands at the package root next to Shelf. -->
   <ItemGroup Condition="Exists('Engine\tiramisu.exe')">
-    <Content Include="Engine\**\*" Exclude="Engine\Assets\**;Engine\AppxManifest.xml;Engine\AppxSignature.p7x;Engine\AppxBlockMap.xml;Engine\[Content_Types].xml;Engine\AppxMetadata\**">
+    <Content Include="Engine\**\*" Exclude="Engine\Assets\**;Engine\AppxManifest.xml;Engine\AppxSignature.p7x;Engine\AppxBlockMap.xml;Engine\[Content_Types].xml;Engine\AppxMetadata\**;Engine\resources.pri;Engine\*.cer;Engine\*.msix">
       <Link>%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
