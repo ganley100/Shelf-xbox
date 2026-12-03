@@ -53,6 +53,7 @@
     <Compile Include="Posters.cs" />
     <Compile Include="Thumbs.cs" />
     <Compile Include="PcGames.cs" />
+    <Compile Include="Crash.cs" />
     <Compile Include="FlowPanel.cs" />
     <Compile Include="Sports.cs" />
     <Compile Include="Espn.cs" />

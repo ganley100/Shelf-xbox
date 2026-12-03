@@ -109,13 +109,17 @@ namespace Shelf
         {
             base.OnNavigatedTo(e);
             if (all.Count > 0 && e.NavigationMode == NavigationMode.Back) return;
-            await UploadServer.StartAsync();
-            UploadServer.Uploaded -= OnUploaded;
-            UploadServer.Uploaded += OnUploaded;
-            Library.Changed -= OnUploaded; Library.Changed += OnUploaded;
-            all = await Library.ScanAsync();
-            UpdateGenres();
-            Select(category);
+            try
+            {
+                await UploadServer.StartAsync();
+                UploadServer.Uploaded -= OnUploaded;
+                UploadServer.Uploaded += OnUploaded;
+                Library.Changed -= OnUploaded; Library.Changed += OnUploaded;
+                all = await Library.ScanAsync();
+                UpdateGenres();
+                Select(category);
+            }
+            catch (Exception ex) { Crash.Report(ex, "loading the library"); }
         }
 
         void OnUploaded()
