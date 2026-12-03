@@ -10,7 +10,7 @@
   <mp:PhoneIdentity PhoneProductId="6f1c3f0e-9b0a-4c55-8a51-5d2a4b7e3c11" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
-    <DisplayName>Chris Video Library</DisplayName>
+    <DisplayName>Shelf Ultimate Edition</DisplayName>
     <PublisherDisplayName>Shelf</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -26,9 +26,9 @@
 
   <Applications>
     <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="Shelf.App">
-      <uap:VisualElements DisplayName="Chris Video Library" Description="Movies, TV shows, recordings and Live TV"
+      <uap:VisualElements DisplayName="Shelf Ultimate Edition" Description="Movies, TV, Live TV, sports, PC games, games, books and music"
         BackgroundColor="#111111" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
-        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" ShortName="Chris Video Library"/>
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" ShortName="Shelf Ultimate Edition"/>
         <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#111111"/>
       </uap:VisualElements>
       <!-- Video files on USB drives (Import from USB) -->
@@ -51,8 +51,12 @@
     <Capability Name="internetClient" />
     <Capability Name="internetClientServer" />
     <Capability Name="privateNetworkClientServer" />
+    <Capability Name="codeGeneration" />
     <uap:Capability Name="removableStorage" />
     <!-- D:\DevelopmentFiles on an Xbox in Developer Mode (and any folder on a PC). -->
     <rescap:Capability Name="broadFileSystemAccess" />
+    <!-- The Tiramisu PC game engine: games are x64 code loaded at run time, with the Game memory envelope. -->
+    <rescap:Capability Name="expandedResources" />
+    <rescap:Capability Name="inputForegroundObservation" />
   </Capabilities>
 </Package>

@@ -7,12 +7,48 @@ using Windows.UI.Xaml.Media.Imaging;
 
 namespace Shelf
 {
-    public enum Kind { Book, Pdf, Text, Comic, Manga, Audiobook, Music, Podcast, Movie, Recording, SportsRecording, Photo, Game, TvShow, SportsEvent }
+    public enum Kind { Book, Pdf, Text, Comic, Manga, Audiobook, Music, Podcast, Movie, Recording, SportsRecording, Photo, Game, TvShow, SportsEvent, PcGame }
+
+    /// <summary>Each kind of thing at its own size: posters (2:3), thumbnails (16:9), square album art, PC game banners (460x215).</summary>
+    public enum Shape { Poster, Wide, Square, Banner }
 
     public sealed class Item : System.ComponentModel.INotifyPropertyChanged
     {
         public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
         public string Title { get; set; }
+
+        // ---- PC games (Tiramisu) ----
+        /// <summary>STEAM, GOG or PC.</summary>
+        public string Store { get; set; } = "";
+        public string SteamId { get; set; } = "";
+        public string GogId { get; set; } = "";
+        /// <summary>The game's folder name in Tiramisu's library, and its main exe (relative), passed to the engine.</summary>
+        public string GameFolder { get; set; } = "";
+        public string Exe { get; set; } = "";
+        public PcGames.Compat Compat { get; set; } = PcGames.Compat.Untested;
+        public string CompatNote { get; set; } = "";
+        public string CompatLabel => PcGames.CompatLabel(Compat);
+        public Windows.UI.Xaml.Media.SolidColorBrush CompatBrush => Brush(PcGames.CompatColor(Compat));
+        public string StoreLabel => Store == "STEAM" ? "STEAM" : Store == "GOG" ? "GOG" : "PC";
+        public Windows.UI.Xaml.Media.SolidColorBrush StoreBrush => Brush(Store == "STEAM" ? 0xE61B2838 : Store == "GOG" ? 0xE6772CA3 : 0xE6303036);
+        /// <summary>A PC game without art yet: its name on a drawn banner.</summary>
+        public Windows.UI.Xaml.Visibility BannerTileVisibility => Vis(cover == null);
+
+        /// <summary>The tile's shape: movies, shows and books are posters; recordings, sports and photos 16:9 thumbnails;
+        /// music square; PC games Steam-style banners.</summary>
+        public Shape Shape
+        {
+            get
+            {
+                switch (Kind)
+                {
+                    case Kind.PcGame: return Shape.Banner;
+                    case Kind.Recording: case Kind.SportsRecording: case Kind.SportsEvent: case Kind.Photo: return Shape.Wide;
+                    case Kind.Music: case Kind.Podcast: case Kind.Audiobook: return Shape.Square;
+                    default: return Shape.Poster;
+                }
+            }
+        }
 
         // ---- recorded games: shown as matchup cards ----
         public string Away { get; set; } = "";
@@ -96,6 +132,7 @@ namespace Shelf
                 PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(CoverFitVisibility)));
                 PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(EditionBannerVisibility)));
                 PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(PosterInThumbVisibility)));
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(BannerTileVisibility)));
             }
         }
         /// <summary>
@@ -135,7 +172,7 @@ namespace Shelf
         static Windows.UI.Xaml.Visibility Vis(bool b) => b ? Windows.UI.Xaml.Visibility.Visible : Windows.UI.Xaml.Visibility.Collapsed;
         public bool IsGame => Kind == Kind.Game;
         /// <summary>The drawn book-style tile (no art, not a game).</summary>
-        public Windows.UI.Xaml.Visibility BookTileVisibility => Vis(cover == null && wide == null && !IsGame && Kind != Kind.SportsRecording && Kind != Kind.SportsEvent);
+        public Windows.UI.Xaml.Visibility BookTileVisibility => Vis(cover == null && wide == null && !IsGame && Kind != Kind.SportsRecording && Kind != Kind.SportsEvent && Kind != Kind.PcGame);
         /// <summary>The drawn cartridge (games).</summary>
         public Windows.UI.Xaml.Visibility CartridgeVisibility => Vis(cover == null && wide == null && IsGame);
         /// <summary>Drawn tiles take the shape of the thing: books tall, music square, video wide.</summary>
@@ -156,7 +193,7 @@ namespace Shelf
             new[] { "NES", "GB", "SNES", "2600" }.Contains(SystemShort) ? Brush(0xFFB9B9BE) : Brush(0xFF3C3C44);
 
         /// <summary>Corner badge, as on Android: the system for games, else the kind.</summary>
-        public string BadgeText => IsGroup ? $"{Children.Count} EPISODES" : IsGame ? SystemShort : Kind == Kind.Recording ? "RECORDED" : Kind == Kind.SportsRecording ? "SPORTS" : Kind == Kind.Movie ? (Episode.Length > 0 ? Episode.ToUpperInvariant() : "MOVIE") : Kind == Kind.TvShow ? "TV" : Kind == Kind.SportsEvent ? (Home.Length == 0 && Episode.StartsWith("Week ") ? Episode.Split('·')[0].Trim().ToUpperInvariant()
+        public string BadgeText => IsGroup ? $"{Children.Count} EPISODES" : IsGame ? SystemShort : Kind == Kind.PcGame ? StoreLabel : Kind == Kind.Recording ? "RECORDED" : Kind == Kind.SportsRecording ? "SPORTS" : Kind == Kind.Movie ? (Episode.Length > 0 ? Episode.ToUpperInvariant() : "MOVIE") : Kind == Kind.TvShow ? "TV" : Kind == Kind.SportsEvent ? (Home.Length == 0 && Episode.StartsWith("Week ") ? Episode.Split('·')[0].Trim().ToUpperInvariant()
                 : Episode.Length > 0 && Episode.Length <= 16 && Home.Length == 0 ? Episode.ToUpperInvariant() : "SPORTS") : Badge;
 
         /// <summary>The line above the covers: "Title · Super Nintendo · Game".</summary>
@@ -167,6 +204,7 @@ namespace Shelf
                 switch (Kind)
                 {
                     case Kind.Game: return $"{Title}  ·  {SystemName}  ·  Game";
+                    case Kind.PcGame: return $"{Title}  ·  {(Store == "STEAM" ? "Steam" : Store == "GOG" ? "GOG" : "PC")} game  ·  {CompatLabel.Substring(0, 1)}{CompatLabel.Substring(1).ToLowerInvariant()}" + (CompatNote.Length > 0 ? "  ·  " + CompatNote : "");
                     case Kind.SportsRecording:
                         return $"{Away} {Sep} {Home}" + (League.Length > 0 && League != "Sports" ? "  ·  " + League : "") + (Channel.Length > 0 ? "  ·  " + Channel : "") + (When.Length > 0 ? "  ·  Recorded " + When : "");
                     case Kind.Recording:
@@ -208,6 +246,7 @@ namespace Shelf
                     case Kind.SportsRecording: return "\uE7FC";
                     case Kind.Photo: return "\uEB9F";
                     case Kind.Game: return "\uE7FC";
+                    case Kind.PcGame: return "\uE7F8";
                     case Kind.Pdf: case Kind.Text: return "\uE8A5";
                     case Kind.Comic: case Kind.Manga: return "\uE8B9";
                     default: return "\uE736";
@@ -226,15 +265,25 @@ namespace Shelf
         static readonly string[] Images = { ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".heic", ".jxr" };
         static readonly string[] Roms = { ".gb", ".gbc", ".gba", ".nes", ".sfc", ".smc", ".n64", ".z64", ".v64" };
 
-        /// <summary>Chris Video Library: videos only (movies, TV shows, recordings from Live TV).</summary>
-        public static readonly (string Name, Kind[] Kinds)[] Categories =
+        /// <summary>Shelf Ultimate Edition: everything again (videos, PC games, games, books, music, photos…).</summary>
+        public static readonly (string Name, string Glyph, Kind[] Kinds)[] Categories =
         {
-            ("All", null),
-            ("Movies", new[] { Kind.Movie }),
-            ("TV Shows", new[] { Kind.TvShow }),
-            ("Recorded", new[] { Kind.Recording, Kind.SportsRecording }),
-            ("Recorded Sports", new[] { Kind.SportsRecording }),
-            ("Sports", new[] { Kind.SportsEvent }),
+            ("Recently Added", "\uE823", null),
+            ("Movies", "\uE8B2", new[] { Kind.Movie }),
+            ("TV Shows", "\uE7F4", new[] { Kind.TvShow }),
+            ("Recordings", "\uE7C8", new[] { Kind.Recording, Kind.SportsRecording }),
+            ("Recorded Sports", "\uE7FC", new[] { Kind.SportsRecording }),
+            ("Sports Events", "\uE909", new[] { Kind.SportsEvent }),
+            ("PC Games", "\uE7F8", new[] { Kind.PcGame }),
+            ("Games", "\uE7FC", new[] { Kind.Game }),
+            ("Books", "\uE82D", new[] { Kind.Book, Kind.Text }),
+            ("Comics", "\uE8B9", new[] { Kind.Comic }),
+            ("Manga", "\uE8B9", new[] { Kind.Manga }),
+            ("PDFs", "\uE8A5", new[] { Kind.Pdf }),
+            ("Audiobooks", "\uE7F6", new[] { Kind.Audiobook }),
+            ("Music", "\uE8D6", new[] { Kind.Music }),
+            ("Podcasts", "\uE720", new[] { Kind.Podcast }),
+            ("Photos", "\uEB9F", new[] { Kind.Photo }),
         };
 
         /// <summary>A movie's genres (from TMDB, once it has been looked up); a season or series: its first episode's.</summary>
@@ -245,7 +294,8 @@ namespace Shelf
             return Movies.Cached(it.Path)?.Genres ?? new List<string>();
         }
 
-        /// <summary>The folders the library shows (other folders and their files are left as they are).</summary>
+        /// <summary>Every Shelf folder the library shows (Saves, Data and Posters hold Shelf's own files).</summary>
+        static readonly string[] LibraryFolders = { "Movies", "TV Shows", "Recordings", "Sports", "Games", "Books", "Comics", "Manga", "Audiobooks", "Music", "Podcasts", "Photos" };
         static readonly string[] VideoFolders = { "Movies", "TV Shows", "Recordings", "Sports" };
 
         static Kind? KindFor(string folder, string ext)
@@ -316,7 +366,7 @@ namespace Shelf
         public static Task<List<Item>> ScanAsync() => Task.Run(async () =>
         {
             var items = new List<Item>();
-            foreach (var name in VideoFolders)
+            foreach (var name in LibraryFolders)
             {
                 foreach (var f in Fs.Walk(Storage.Folder(name)))
                 {
@@ -330,7 +380,10 @@ namespace Shelf
                     }
                     else k = KindFor(name, Path.GetExtension(f.Name));
                     if (k == null) continue;
-                    if (k != Kind.Movie) continue; // videos only
+                    // Pictures are photos only in Photos (elsewhere they're posters and logos); videos only in the video folders.
+                    if (k == Kind.Photo && name != "Photos") continue;
+                    if (k == Kind.Movie && !VideoFolders.Contains(name)) continue;
+                    if (VideoFolders.Contains(name) && k != Kind.Movie) continue;
                     if (name == "Recordings") k = Kind.Recording;
                     else if (name == "TV Shows") k = Kind.TvShow;
                     else if (name == "Sports") k = Kind.SportsEvent;
@@ -385,6 +438,8 @@ namespace Shelf
                     Changed?.Invoke();
                 });
             }
+            // PC games from Tiramisu's library (D:\DevelopmentFiles\TiramisuGames).
+            try { items.AddRange(PcGames.Scan()); } catch { }
             return items.OrderByDescending(i => i.Added).ToList();
         });
 
@@ -552,7 +607,13 @@ namespace Shelf
         /// <summary>The item's thumbnail: its wide picture when it has one (else its poster, shown inside the thumbnail).</summary>
         public static async Task LoadCoverAsync(Item it)
         {
-            // Every item is a portrait poster (like the Apple TV app's library).
+            // Each kind at its own size: PC games their banner, recordings and sports a 16:9 thumbnail, the rest a poster.
+            if (it.Kind == Kind.PcGame) { await PcGames.LoadBannerAsync(it); return; }
+            if (it.Shape == Shape.Wide && it.Kind != Kind.Photo)
+            {
+                if (it.Wide == null) await Thumbs.LoadAsync(it);
+                if (it.Wide != null) return;
+            }
             if (it.Cover != null) return;
             await LoadPosterAsync(it);
         }
@@ -1096,6 +1157,35 @@ namespace Shelf
                 catch { }
             }
             return found;
+        }
+
+        /// <summary>
+        /// A test: what the Xbox lets the app see of a disc in the drive. Lists each drive the app can open, and whether it
+        /// looks like a DVD (VIDEO_TS), a Blu-ray (BDMV), and whether it is copy-protected (AACS on Blu-ray). Nothing is
+        /// copied and no protection is touched.
+        /// </summary>
+        public static async Task<string> DiscCheckAsync()
+        {
+            var lines = new List<string>();
+            IReadOnlyList<Windows.Storage.StorageFolder> drives;
+            try { drives = await Windows.Storage.KnownFolders.RemovableDevices.GetFoldersAsync(); }
+            catch (Exception e) { return "The Xbox didn't let Shelf look at its drives (" + e.Message + ")."; }
+            foreach (var d in drives)
+            {
+                string kind = "a drive";
+                try
+                {
+                    var names = (await d.GetFoldersAsync()).Select(x => x.Name.ToUpperInvariant()).ToList();
+                    if (names.Contains("BDMV")) kind = names.Contains("AACS") ? "a Blu-ray (copy-protected: AACS)" : "a Blu-ray without copy protection";
+                    else if (names.Contains("VIDEO_TS")) kind = "a DVD (store-bought DVDs are copy-protected with CSS)";
+                    else kind = "a drive with " + names.Count + " folders";
+                }
+                catch { kind = "a drive Shelf can't open"; }
+                lines.Add("• " + d.DisplayName + ": " + kind);
+            }
+            return lines.Count == 0
+                ? "Shelf can't see a disc. The Xbox only lets apps open USB drives, not the disc drive. For DVDs and Blu-rays use the Blu-ray Player app from the Microsoft Store."
+                : "What Shelf can see:\n" + string.Join("\n", lines);
         }
 
         /// <summary>Movies, TV Shows or Sports, from the file name.</summary>

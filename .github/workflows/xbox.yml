@@ -34,6 +34,40 @@ jobs:
             Get-ChildItem Shelf/Cores | Select-Object Name, Length
           } catch { Write-Warning "No cores release yet: building without emulators." }
 
+      # Shelf Ultimate Edition: the Tiramisu PC game engine, from the newest engine-v* release of
+      # ganley100/Tiramisu-cg. It goes in the same package as a second app (no tile of its own) that Shelf
+      # starts through the shelfue-play: protocol. Without a release the build is Shelf alone.
+      - name: PC game engine (Tiramisu)
+        run: |
+          try {
+            $rels = Invoke-RestMethod -Headers @{ "User-Agent" = "shelf-build" } "https://api.github.com/repos/ganley100/Tiramisu-cg/releases?per_page=30"
+            $rel = $rels | Where-Object { $_.tag_name -like "engine-v*" } | Select-Object -First 1
+            if (-not $rel) { throw "no engine-v* release yet" }
+            $asset = $rel.assets | Where-Object { $_.name -eq "tiramisu-layout.zip" } | Select-Object -First 1
+            if (-not $asset) { throw "$($rel.tag_name) has no tiramisu-layout.zip" }
+            Invoke-WebRequest -UseBasicParsing -OutFile engine.zip $asset.browser_download_url
+            Expand-Archive engine.zip Shelf/Engine -Force
+            if (-not (Test-Path Shelf/Engine/tiramisu.exe)) { throw "tiramisu.exe missing from the layout" }
+            "ENGINE=$($rel.tag_name)" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+            $m = "Shelf/Package.appxmanifest"
+            $app = @'
+              <Application Id="Engine" Executable="tiramisu.exe" EntryPoint="tiramisu.App">
+                <uap:VisualElements DisplayName="Shelf Ultimate Edition Games" Description="Tiramisu PC game engine" AppListEntry="none"
+                  BackgroundColor="#000000" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
+                  <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#000000"/>
+                </uap:VisualElements>
+                <Extensions>
+                  <uap:Extension Category="windows.protocol">
+                    <uap:Protocol Name="shelfue-play"><uap:DisplayName>Shelf Ultimate Edition Games</uap:DisplayName></uap:Protocol>
+                  </uap:Extension>
+                </Extensions>
+              </Application>
+          '@
+            (Get-Content $m -Raw).Replace("  </Applications>", "$app  </Applications>") | Set-Content $m -Encoding UTF8
+            Write-Host "Engine $($rel.tag_name) added"
+            Get-ChildItem Shelf/Engine | Select-Object Name, Length
+          } catch { Write-Warning "Building without the PC game engine: $_"; Remove-Item -Recurse -Force Shelf/Engine -ErrorAction SilentlyContinue }
+
       - name: Version
         run: |
           $v = "0.1.${{ github.run_number }}.0"
@@ -89,7 +123,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION }}
-          name: Shelf for Xbox ${{ env.VERSION }}
+          name: Shelf Ultimate Edition ${{ env.VERSION }}
           files: ${{ runner.temp }}/Shelf-Xbox-${{ env.VERSION }}.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

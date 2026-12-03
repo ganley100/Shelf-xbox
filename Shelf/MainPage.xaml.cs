@@ -12,9 +12,11 @@ using Windows.UI.Xaml.Navigation;
 namespace Shelf
 {
     /// <summary>
-    /// The library, laid out like the Apple TV app's: a sidebar (Recently Added, Movies, TV Shows, Recordings…, Live TV,
-    /// Sports, Add videos, and the genres of your movies) and rounded portrait posters, 6 to a row. The highlighted
-    /// poster zooms in quickly with a white edge. LB / RB move between the sections.
+    /// Shelf Ultimate Edition's library, laid out like the Apple TV app's: a sidebar (Recently Added, Movies, TV Shows,
+    /// Recordings…, PC Games, Games, Books, Music…, Live TV, Sports, Add media, and the genres of your movies) and the
+    /// tiles, each kind at its own size: posters for movies, shows and books, 16:9 thumbnails for recordings and sports,
+    /// square art for music, 460x215 banners for Steam and GOG games. The highlighted tile zooms in quickly with a white
+    /// edge. LB / RB move between the sections.
     /// </summary>
     public sealed partial class MainPage : Page
     {
@@ -34,8 +36,6 @@ namespace Shelf
         static readonly SolidColorBrush RowOffText = new SolidColorBrush(Color.FromArgb(255, 0xE6, 0xE6, 0xE6));
         static readonly SolidColorBrush Clear = new SolidColorBrush(Colors.Transparent);
 
-        static readonly string[] Glyphs = { "\uE823", "\uE8B2", "\uE7F4", "\uE7C8", "\uE7FC", "\uE909" };
-        static readonly string[] Names = { "Recently Added", "Movies", "TV Shows", "Recordings", "Recorded Sports", "Sports Events" };
 
         Button Row(string glyph, string name)
         {
@@ -52,14 +52,14 @@ namespace Shelf
             for (int i = 0; i < Library.Categories.Length; i++)
             {
                 var kinds = Library.Categories[i].Kinds;
-                var sec = new Section { Name = i < Names.Length ? Names[i] : Library.Categories[i].Name, Glyph = i < Glyphs.Length ? Glyphs[i] : "\uE8B7",
+                var sec = new Section { Name = Library.Categories[i].Name, Glyph = Library.Categories[i].Glyph,
                                         Keep = kinds == null ? (Func<Item, bool>)(x => true) : x => kinds.Contains(x.Kind) };
                 AddSection(sec);
             }
             Side.Children.Add(new Border { Height = 18 });
             foreach (var (glyph, name, click) in new (string, string, RoutedEventHandler)[]
             {
-                ("\uE714", "Live TV", LiveTv_Click), ("\uE805", "Sports", Sports_Click), ("\uE710", "Add videos", Add_Click),
+                ("\uE714", "Live TV", LiveTv_Click), ("\uE805", "Sports", Sports_Click), ("\uE710", "Add media", Add_Click),
             })
             {
                 var b = Row(glyph, name);
@@ -136,12 +136,14 @@ namespace Shelf
             var sec = sections[index];
             openGroup = null;
             shown = Seasons.Group(all.Where(sec.Keep).ToList());
-            CoverGrid.ItemsSource = shown;
-            Subtitle.Text = all.Count + (all.Count == 1 ? " video" : " videos");
+            // Recently Added: the newest 60 of everything, each at its own size.
+            if (index == 0) shown = shown.Take(60).ToList();
+            Show(shown);
+            Subtitle.Text = all.Count + (all.Count == 1 ? " item" : " items") + "  ·  " + all.Where(x => x.Kind == Kind.PcGame).Count() + " PC games";
             DetailLine.Text = shown.FirstOrDefault()?.Detail ?? "";
             Empty.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             Empty.Text = all.Count == 0
-                ? "Your library is empty. Choose Add videos to add files from a USB drive or your phone."
+                ? "Your library is empty. Choose Add media to add files from a USB drive or your phone, or put PC games in D:\\DevelopmentFiles\\TiramisuGames."
                 : "Nothing in " + sec.Name + " yet.";
             if (!focusedOnce && shown.Count > 0)
             {
@@ -149,6 +151,15 @@ namespace Shelf
                 focusedOnce = true;
                 var _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, () => (CoverGrid.ContainerFromIndex(0) as Control)?.Focus(FocusState.Programmatic));
             }
+        }
+
+        /// <summary>Shows the tiles: a fast wrap grid when they're all one shape, else each at its own size.</summary>
+        void Show(List<Item> items)
+        {
+            var mixed = items.Select(x => x.Shape).Distinct().Count() > 1;
+            var panel = (ItemsPanelTemplate)Resources[mixed ? "MixedPanel" : "GridPanel"];
+            if (CoverGrid.ItemsPanel != panel) CoverGrid.ItemsPanel = panel;
+            CoverGrid.ItemsSource = items;
         }
 
         void LiveTv_Click(object sender, RoutedEventArgs e) => Frame.Navigate(typeof(LiveTvPage));
@@ -159,20 +170,25 @@ namespace Shelf
             var address = UploadServer.Address;
             var dialog = new ContentDialog
             {
-                Title = "Add videos",
+                Title = "Add media",
                 Content = new TextBlock
                 {
                     TextWrapping = TextWrapping.Wrap, FontSize = 20,
                     Text = "Fastest: plug a USB drive with your videos into the Xbox and choose Import from USB. Games, TV episodes " +
                            "and movies each go to the right place.\n\n" +
+                           "PC games: put each game's folder in D:\\DevelopmentFiles\\TiramisuGames (Device Portal's File Explorer), " +
+                           "or download your own Steam games from the Steam tab inside a game. They show under PC Games.\n\n" +
                            (address == null ? "Over Wi-Fi: connect the Xbox to your home network first."
                                             : "Over Wi-Fi (slower for big files): on your phone or computer, open " + address + " and choose Movies, TV Shows or Sports."),
                 },
                 PrimaryButtonText = "Import from USB",
+                SecondaryButtonText = "Check for a disc",
                 CloseButtonText = "Close",
                 DefaultButton = ContentDialogButton.Primary,
             };
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary) await ImportUsbAsync();
+            var choice = await dialog.ShowAsync();
+            if (choice == ContentDialogResult.Primary) await ImportUsbAsync();
+            else if (choice == ContentDialogResult.Secondary) await new MessageDialog(await UsbImport.DiscCheckAsync(), "Disc check").ShowAsync();
         }
 
         /// <summary>Copies every video on the USB drive(s) into the library, showing progress; Cancel stops it.</summary>
@@ -246,7 +262,8 @@ namespace Shelf
 
         void CoverGrid_GotFocus(object sender, RoutedEventArgs e)
         {
-            Zoom(e.OriginalSource as GridViewItem, 1.1);
+            var shape = ((e.OriginalSource as GridViewItem)?.Content as Item)?.Shape ?? Shape.Poster;
+            Zoom(e.OriginalSource as GridViewItem, shape == Shape.Banner ? 1.06 : shape == Shape.Wide ? 1.08 : 1.1);
             if ((e.OriginalSource as GridViewItem)?.Content is Item it)
             {
                 foreach (var x in shown) if (x.Focused && x != it) x.Focused = false;
@@ -278,7 +295,7 @@ namespace Shelf
         {
             openGroup = g;
             shown = g.Children;
-            CoverGrid.ItemsSource = shown;
+            Show(shown);
             Subtitle.Text = g.Title + "  ·  " + g.Children.Count + " episodes  ·  B goes back";
             DetailLine.Text = shown.FirstOrDefault()?.Detail ?? "";
             var _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, () => (CoverGrid.ContainerFromIndex(0) as Control)?.Focus(FocusState.Programmatic));
@@ -325,6 +342,16 @@ namespace Shelf
                     break;
                 case Kind.Game:
                     Frame.Navigate(typeof(GamePage), it);
+                    break;
+                case Kind.PcGame:
+                    if (it.Compat == PcGames.Compat.Unsupported)
+                    {
+                        var warn = new ContentDialog { Title = it.Title, Content = "Tiramisu can't run this one: " + it.CompatNote + ".", PrimaryButtonText = "Try anyway", CloseButtonText = "Close" };
+                        if (await warn.ShowAsync() != ContentDialogResult.Primary) break;
+                    }
+                    if (!await PcGames.PlayAsync(it))
+                        await new MessageDialog("The PC game engine (Tiramisu) isn't in this build of Shelf Ultimate Edition yet, so the game can't start. " +
+                                                "Install the newest Shelf Ultimate Edition release.", it.Title).ShowAsync();
                     break;
                 default:
                     await new MessageDialog("Shelf can't open this file.", it.Title).ShowAsync();

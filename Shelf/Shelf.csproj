@@ -52,6 +52,8 @@
     <Compile Include="Movies.cs" />
     <Compile Include="Posters.cs" />
     <Compile Include="Thumbs.cs" />
+    <Compile Include="PcGames.cs" />
+    <Compile Include="FlowPanel.cs" />
     <Compile Include="Sports.cs" />
     <Compile Include="Espn.cs" />
     <Compile Include="RecordOptions.cs" />
@@ -102,4 +104,12 @@
     <VisualStudioVersion>14.0</VisualStudioVersion>
   </PropertyGroup>
   <Import Project="$(MSBuildExtensionsPath)\Microsoft\WindowsXaml\v$(VisualStudioVersion)\Microsoft.Windows.UI.Xaml.CSharp.targets" />
+  <!-- Shelf Ultimate Edition: the Tiramisu PC game engine (tiramisu.exe and its files), put in Engine\ by the build
+       workflow from the Tiramisu release, lands at the package root next to Shelf. -->
+  <ItemGroup Condition="Exists('Engine\tiramisu.exe')">
+    <Content Include="Engine\**\*" Exclude="Engine\Assets\**;Engine\AppxManifest.xml;Engine\AppxSignature.p7x;Engine\AppxBlockMap.xml;Engine\[Content_Types].xml;Engine\AppxMetadata\**">
+      <Link>%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
 </Project>
