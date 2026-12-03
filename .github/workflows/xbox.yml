@@ -88,6 +88,7 @@ jobs:
             Write-Host "Engine $tag added"
             Get-ChildItem Shelf/Engine | Select-Object Name, Length
           } catch { Write-Warning "Building without the PC game engine: $_"; Remove-Item -Recurse -Force Shelf/Engine -ErrorAction SilentlyContinue }
+          exit 0  # a missing engine (git's exit code) never fails the build
 
       - name: Version
         run: |
