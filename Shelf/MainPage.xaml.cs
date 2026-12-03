@@ -124,7 +124,11 @@ namespace Shelf
 
         void OnUploaded()
         {
-            var _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, async () => { all = await Library.ScanAsync(); UpdateGenres(); Select(category); });
+            var _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, async () =>
+            {
+                try { all = await Library.ScanAsync(); UpdateGenres(); Select(category); }
+                catch (Exception ex) { Crash.Report(ex, "refreshing the library"); }
+            });
         }
 
         void Select(int index, bool keepFocus = false)
@@ -155,17 +159,49 @@ namespace Shelf
             {
                 // First time in: start on the first poster, so A opens it straight away.
                 focusedOnce = true;
-                var _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, () => (CoverGrid.ContainerFromIndex(0) as Control)?.Focus(FocusState.Programmatic));
+                var _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, () => (Tiles.ContainerFromIndex(0) as Control)?.Focus(FocusState.Programmatic));
             }
         }
 
-        /// <summary>Shows the tiles: a fast wrap grid when they're all one shape, else each at its own size.</summary>
+        bool mixedOn;
+        int showId;
+        /// <summary>The grid showing now: the wrap grid (one shape) or the mixed one.</summary>
+        GridView Tiles => mixedOn ? MixedGrid : CoverGrid;
+
+        /// <summary>
+        /// Shows the tiles: a fast virtualized wrap grid when they're all one shape (sized for that shape), else the
+        /// mixed grid with each tile at its own size. The mixed grid doesn't virtualize, so its pictures are loaded
+        /// here, one after another.
+        /// </summary>
         void Show(List<Item> items)
         {
-            var mixed = items.Select(x => x.Shape).Distinct().Count() > 1;
-            var panel = (ItemsPanelTemplate)Resources[mixed ? "MixedPanel" : "GridPanel"];
-            if (CoverGrid.ItemsPanel != panel) CoverGrid.ItemsPanel = panel;
-            CoverGrid.ItemsSource = items;
+            mixedOn = items.Select(x => x.Shape).Distinct().Count() > 1;
+            var id = ++showId;
+            CoverGrid.Visibility = mixedOn ? Visibility.Collapsed : Visibility.Visible;
+            MixedGrid.Visibility = mixedOn ? Visibility.Visible : Visibility.Collapsed;
+            (mixedOn ? CoverGrid : MixedGrid).ItemsSource = null;
+            if (!mixedOn && CoverGrid.ItemsPanelRoot is ItemsWrapGrid wrap && items.Count > 0)
+            {
+                // Each shape's tile plus its 15px margins.
+                switch (items[0].Shape)
+                {
+                    case Shape.Banner: wrap.ItemWidth = 470; wrap.ItemHeight = 236; break;
+                    case Shape.Wide: wrap.ItemWidth = 350; wrap.ItemHeight = 272; break;
+                    case Shape.Square: wrap.ItemWidth = 270; wrap.ItemHeight = 332; break;
+                    default: wrap.ItemWidth = 230; wrap.ItemHeight = 330; break;
+                }
+            }
+            Tiles.ItemsSource = items;
+            if (mixedOn) { var _ = LoadAllAsync(items, id); }
+        }
+
+        async System.Threading.Tasks.Task LoadAllAsync(List<Item> items, int id)
+        {
+            foreach (var it in items.ToList())
+            {
+                if (id != showId) return; // another section is showing
+                try { await Library.LoadCoverAsync(it); } catch { }
+            }
         }
 
         void LiveTv_Click(object sender, RoutedEventArgs e) => Frame.Navigate(typeof(LiveTvPage));
@@ -289,8 +325,12 @@ namespace Shelf
             if (args.InRecycleQueue) return;
             if (args.Item is Item it)
             {
-                await Library.LoadCoverAsync(it);
-                if (it.Kind == Kind.Movie) UpdateGenres(); // its genres are known now (from TMDB)
+                try
+                {
+                    await Library.LoadCoverAsync(it);
+                    if (it.Kind == Kind.Movie) UpdateGenres(); // its genres are known now (from TMDB)
+                }
+                catch { }
             }
         }
 
@@ -304,7 +344,7 @@ namespace Shelf
             Show(shown);
             Subtitle.Text = g.Title + "  ·  " + g.Children.Count + " episodes  ·  B goes back";
             DetailLine.Text = shown.FirstOrDefault()?.Detail ?? "";
-            var _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, () => (CoverGrid.ContainerFromIndex(0) as Control)?.Focus(FocusState.Programmatic));
+            var _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, () => (Tiles.ContainerFromIndex(0) as Control)?.Focus(FocusState.Programmatic));
         }
 
         /// <summary>B inside a season: back to the posters. False when no season is open.</summary>
@@ -314,7 +354,7 @@ namespace Shelf
             var g = openGroup;
             Select(category);
             var i = shown.IndexOf(shown.FirstOrDefault(x => x.IsGroup && x.Title == g.Title));
-            if (i >= 0) { var _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, () => (CoverGrid.ContainerFromIndex(i) as Control)?.Focus(FocusState.Programmatic)); }
+            if (i >= 0) { var _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, () => (Tiles.ContainerFromIndex(i) as Control)?.Focus(FocusState.Programmatic)); }
             return true;
         }
 

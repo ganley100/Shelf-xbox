@@ -612,7 +612,7 @@ namespace Shelf
             if (it.Kind == Kind.PcGame) { await PcGames.LoadBannerAsync(it); return; }
             if (it.Shape == Shape.Wide && it.Kind != Kind.Photo)
             {
-                if (it.Wide == null) await Thumbs.LoadAsync(it);
+                if (it.Wide == null) try { await Thumbs.LoadAsync(it); } catch { }
                 if (it.Wide != null) return;
             }
             if (it.Cover != null) return;

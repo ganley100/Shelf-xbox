@@ -209,8 +209,21 @@
             <!-- What's highlighted: "Title · 2024 · Movie" -->
             <TextBlock x:Name="DetailLine" FontSize="24" Foreground="#BDBDBD" Margin="2,10,0,14" TextTrimming="CharacterEllipsis" MaxLines="1"/>
 
-            <GridView x:Name="CoverGrid" Grid.Row="1" ItemTemplateSelector="{StaticResource Tiles}" IsItemClickEnabled="True" ItemClick="CoverGrid_ItemClick" SelectionMode="None"
+            <!-- One shape: a fast, virtualized wrap grid -->
+            <GridView x:Name="CoverGrid" Grid.Row="1" ItemTemplateSelector="{StaticResource Tiles}" ItemsPanel="{StaticResource GridPanel}" IsItemClickEnabled="True" ItemClick="CoverGrid_ItemClick" SelectionMode="None"
                       ContainerContentChanging="CoverGrid_ContainerContentChanging" GotFocus="CoverGrid_GotFocus" LostFocus="CoverGrid_LostFocus"
+                      Padding="0,6,0,60" Margin="-14,0,-14,0">
+                <GridView.ItemContainerStyle>
+                    <Style TargetType="GridViewItem">
+                        <Setter Property="Margin" Value="15,15"/>
+                        <Setter Property="Padding" Value="0"/>
+                        <Setter Property="UseSystemFocusVisuals" Value="False"/>
+                    </Style>
+                </GridView.ItemContainerStyle>
+            </GridView>
+            <!-- Mixed shapes (Recently Added, All): each tile at its own size -->
+            <GridView x:Name="MixedGrid" Visibility="Collapsed" Grid.Row="1" ItemTemplateSelector="{StaticResource Tiles}" ItemsPanel="{StaticResource MixedPanel}" IsItemClickEnabled="True" ItemClick="CoverGrid_ItemClick" SelectionMode="None"
+                      GotFocus="CoverGrid_GotFocus" LostFocus="CoverGrid_LostFocus"
                       Padding="0,6,0,60" Margin="-14,0,-14,0">
                 <GridView.ItemContainerStyle>
                     <Style TargetType="GridViewItem">
