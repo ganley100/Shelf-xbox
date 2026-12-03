@@ -47,21 +47,7 @@ jobs:
               $asset = $rel.assets | Where-Object { $_.name -eq "tiramisu-layout.zip" } | Select-Object -First 1
               if ($asset) { Invoke-WebRequest -UseBasicParsing -OutFile engine.zip $asset.browser_download_url; $tag = $rel.tag_name }
             } catch { Write-Host "No engine release: $_" }
-            if (-not $tag) {
-              # Else the engine-layout branch: tiramisu-layout.zip, or its parts (.000, .001, …) joined in order.
-              git clone --depth 1 -b engine-layout https://github.com/ganley100/Tiramisu-cg engine-src
-              if ($LASTEXITCODE -ne 0) { throw "no engine-v* release and no engine-layout branch yet" }
-              if (Test-Path engine-src/tiramisu-layout.zip) { Copy-Item engine-src/tiramisu-layout.zip engine.zip }
-              else {
-                $parts = Get-ChildItem engine-src -Filter "tiramisu-layout.zip.*" | Sort-Object Name
-                if (-not $parts) { throw "engine-layout branch has no tiramisu-layout.zip" }
-                $out = [IO.File]::Create("$PWD\engine.zip")
-                foreach ($p in $parts) { $in = [IO.File]::OpenRead($p.FullName); $in.CopyTo($out); $in.Dispose() }
-                $out.Dispose()
-              }
-              $v = if (Test-Path engine-src/VERSION) { (Get-Content engine-src/VERSION -Raw).Trim() } else { "branch" }
-              $tag = "engine-$v"
-            }
+            if (-not $tag) { throw "no engine-v* release with tiramisu-layout.zip yet" }
             Expand-Archive engine.zip Shelf/Engine -Force
             # A zip with one top folder (layout\…): its contents go to Engine itself.
             $exe = Get-ChildItem Shelf/Engine -Recurse -Filter tiramisu.exe | Select-Object -First 1
