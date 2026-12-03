@@ -269,6 +269,7 @@ namespace Shelf
         public static readonly (string Name, string Glyph, Kind[] Kinds)[] Categories =
         {
             ("Recently Added", "\uE823", null),
+            ("All", "\uE8A9", null),
             ("Movies", "\uE8B2", new[] { Kind.Movie }),
             ("TV Shows", "\uE7F4", new[] { Kind.TvShow }),
             ("Recordings", "\uE7C8", new[] { Kind.Recording, Kind.SportsRecording }),

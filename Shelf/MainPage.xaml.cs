@@ -142,6 +142,8 @@ namespace Shelf
             shown = Seasons.Group(all.Where(sec.Keep).ToList());
             // Recently Added: the newest 60 of everything, each at its own size.
             if (index == 0) shown = shown.Take(60).ToList();
+            // All: everything in the library, A to Z.
+            else if (sec.Name == "All") shown = shown.OrderBy(x => x.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
             Show(shown);
             Subtitle.Text = all.Count + (all.Count == 1 ? " item" : " items") + "  ·  " + all.Where(x => x.Kind == Kind.PcGame).Count() + " PC games";
             DetailLine.Text = shown.FirstOrDefault()?.Detail ?? "";
