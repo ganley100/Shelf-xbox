@@ -34,48 +34,6 @@ jobs:
             Get-ChildItem Shelf/Cores | Select-Object Name, Length
           } catch { Write-Warning "No cores release yet: building without emulators." }
 
-      # Shelf Ultimate Edition: the Tiramisu PC game engine, from the newest engine-v* release of
-      # ganley100/Tiramisu-cg. It goes in the same package as a second app (no tile of its own) that Shelf
-      # starts through the shelfue-play: protocol. Without a release the build is Shelf alone.
-      - name: PC game engine (Tiramisu)
-        run: |
-          try {
-            $tag = $null
-            try {
-              $rels = Invoke-RestMethod -Headers @{ "User-Agent" = "shelf-build" } "https://api.github.com/repos/ganley100/Tiramisu-cg/releases?per_page=30"
-              $rel = $rels | Where-Object { $_.tag_name -like "engine-v*" } | Select-Object -First 1
-              $asset = $rel.assets | Where-Object { $_.name -eq "tiramisu-layout.zip" } | Select-Object -First 1
-              if ($asset) { Invoke-WebRequest -UseBasicParsing -OutFile engine.zip $asset.browser_download_url; $tag = $rel.tag_name }
-            } catch { Write-Host "No engine release: $_" }
-            if (-not $tag) { throw "no engine-v* release with tiramisu-layout.zip yet" }
-            Expand-Archive engine.zip Shelf/Engine -Force
-            # A zip with one top folder (layout\…): its contents go to Engine itself.
-            $exe = Get-ChildItem Shelf/Engine -Recurse -Filter tiramisu.exe | Select-Object -First 1
-            if ($exe -and $exe.Directory.FullName -ne (Resolve-Path Shelf/Engine).Path) {
-              Get-ChildItem $exe.Directory.FullName -Force | Move-Item -Destination Shelf/Engine -Force
-            }
-            if (-not (Test-Path Shelf/Engine/tiramisu.exe)) { throw "tiramisu.exe missing from the layout" }
-            "ENGINE=$tag" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-            $m = "Shelf/Package.appxmanifest"
-            $app = @'
-              <Application Id="Engine" Executable="tiramisu.exe" EntryPoint="tiramisu.App">
-                <uap:VisualElements DisplayName="Shelf Ultimate Edition Games" Description="Tiramisu PC game engine" AppListEntry="none"
-                  BackgroundColor="#000000" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
-                  <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#000000"/>
-                </uap:VisualElements>
-                <Extensions>
-                  <uap:Extension Category="windows.protocol">
-                    <uap:Protocol Name="shelfue-play"><uap:DisplayName>Shelf Ultimate Edition Games</uap:DisplayName></uap:Protocol>
-                  </uap:Extension>
-                </Extensions>
-              </Application>
-          '@
-            (Get-Content $m -Raw).Replace("  </Applications>", "$app  </Applications>") | Set-Content $m -Encoding UTF8
-            Write-Host "Engine $tag added"
-            Get-ChildItem Shelf/Engine | Select-Object Name, Length
-          } catch { Write-Warning "Building without the PC game engine: $_"; Remove-Item -Recurse -Force Shelf/Engine -ErrorAction SilentlyContinue }
-          exit 0  # a missing engine (git's exit code) never fails the build
-
       - name: Version
         run: |
           $v = "0.1.${{ github.run_number }}.0"
@@ -106,6 +64,69 @@ jobs:
             "/p:PackageCertificateKeyFile=$env:RUNNER_TEMP\shelf.pfx" /p:PackageCertificatePassword=shelf `
             "/p:AppxPackageDir=$env:GITHUB_WORKSPACE\out\\"
           if ($LASTEXITCODE -ne 0) { throw "build failed" }
+
+      # Shelf Ultimate Edition: the Tiramisu PC game engine (newest engine-v* release of ganley100/Tiramisu-cg)
+      # goes into the finished package as a second app with no tile of its own, which Shelf starts through the
+      # shelfue-play: protocol. It's added after the build (the .NET packaging step must not see the engine's
+      # Mono assemblies), then the package is packed and signed again. Without a release, Shelf ships alone.
+      - name: PC game engine (Tiramisu)
+        run: |
+          try {
+            $rels = Invoke-RestMethod -Headers @{ "User-Agent" = "shelf-build" } "https://api.github.com/repos/ganley100/Tiramisu-cg/releases?per_page=30"
+            $rel = $rels | Where-Object { $_.tag_name -like "engine-v*" } | Select-Object -First 1
+            $asset = $rel.assets | Where-Object { $_.name -eq "tiramisu-layout.zip" } | Select-Object -First 1
+            if (-not $asset) { throw "no engine-v* release with tiramisu-layout.zip yet" }
+            Invoke-WebRequest -UseBasicParsing -OutFile engine.zip $asset.browser_download_url
+            Expand-Archive engine.zip engine -Force
+            $exe = Get-ChildItem engine -Recurse -Filter tiramisu.exe | Select-Object -First 1
+            if (-not $exe) { throw "tiramisu.exe missing from the layout" }
+            $src = $exe.Directory.FullName
+
+            $bin = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName | Select-Object -Last 1
+            $makeappx = $bin.FullName; $signtool = Join-Path $bin.DirectoryName "signtool.exe"
+            $pkg = Get-ChildItem out -Recurse -Include *.msix | Where-Object { $_.FullName -notmatch '\\Dependencies\\' } | Select-Object -First 1
+            if (-not $pkg) { throw "no Shelf package found" }
+
+            & $makeappx unpack /p $pkg.FullName /d layout /o | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "unpack failed" }
+            foreach ($f in @("AppxSignature.p7x", "AppxBlockMap.xml", "[Content_Types].xml")) { Remove-Item -LiteralPath (Join-Path layout $f) -Force -ErrorAction SilentlyContinue }
+            Remove-Item layout/AppxMetadata -Recurse -Force -ErrorAction SilentlyContinue
+            # The engine's files at the package root; its own manifest, signature and tile images stay out.
+            $skip = @("AppxManifest.xml", "AppxSignature.p7x", "AppxBlockMap.xml", "[Content_Types].xml", "Assets", "AppxMetadata", "resources.pri")
+            Get-ChildItem $src -Force | Where-Object { $skip -notcontains $_.Name -and $_.Extension -notin @(".cer", ".msix") } |
+              ForEach-Object { Copy-Item $_.FullName layout -Recurse -Force }
+
+            $m = "layout/AppxManifest.xml"
+            $xml = Get-Content $m -Raw
+            $uap = ([regex]::Match($xml, 'xmlns:(\w+)="http://schemas.microsoft.com/appx/manifest/uap/windows10"')).Groups[1].Value
+            if (-not $uap) { throw "manifest has no uap namespace" }
+            $app = @"
+              <Application Id="Engine" Executable="tiramisu.exe" EntryPoint="tiramisu.App">
+                <${uap}:VisualElements DisplayName="Shelf Ultimate Edition Games" Description="Tiramisu PC game engine" AppListEntry="none"
+                  BackgroundColor="#000000" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
+                  <${uap}:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#000000"/>
+                </${uap}:VisualElements>
+                <Extensions>
+                  <${uap}:Extension Category="windows.protocol">
+                    <${uap}:Protocol Name="shelfue-play"><${uap}:DisplayName>Shelf Ultimate Edition Games</${uap}:DisplayName></${uap}:Protocol>
+                  </${uap}:Extension>
+                </Extensions>
+              </Application>
+          "@
+            $xml = $xml -replace '</Applications>', "$app</Applications>"
+            [IO.File]::WriteAllText((Resolve-Path $m).Path, $xml, (New-Object Text.UTF8Encoding $false))
+
+            $new = "$env:RUNNER_TEMP\ShelfUE.msix"
+            & $makeappx pack /d layout /p $new /o
+            if ($LASTEXITCODE -ne 0) { throw "pack failed" }
+            & $signtool sign /fd SHA256 /a /f "$env:RUNNER_TEMP\shelf.pfx" /p shelf $new
+            if ($LASTEXITCODE -ne 0) { throw "sign failed" }
+            Copy-Item $new $pkg.FullName -Force
+            $pkg = Get-Item $pkg.FullName
+            "ENGINE=$($rel.tag_name)" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+            Write-Host "Engine $($rel.tag_name) added to $($pkg.Name) ($([math]::Round($pkg.Length/1MB)) MB)"
+          } catch { Write-Warning "Shelf without the PC game engine: $_" }
+          exit 0
 
       - name: Collect
         run: |
