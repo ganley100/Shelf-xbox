@@ -12,11 +12,12 @@ using Windows.UI.Xaml.Navigation;
 namespace Shelf
 {
     /// <summary>
-    /// Shelf Ultimate Edition's library: a sidebar (Recently Added, All, Movies, TV Shows, Recordings…, PC Games, Games,
-    /// Books, Music…, Live TV, Sports, Add media, and the genres of your movies) and the tiles, five to a row in slots the
-    /// size of the Android TV version's, each picture at its own shape (posters tall, thumbnails wide, album art square,
-    /// Steam banners wider still) on a common baseline. The highlighted tile zooms in quickly with a white edge. LB / RB
-    /// move between the sections.
+    /// Shelf Ultimate Edition's library, laid out 1:1 like the Android TV version: the name and the Live TV / Sports /
+    /// Add media pills on top, a row of category chips (Recently Added, All, Movies…, PC Games, Games, Books…, and the
+    /// genres of your movies; only the kinds you have), the line about the highlighted item, then the shelf: five to a
+    /// row in Android-sized slots, each picture at its own shape (posters tall, thumbnails wide, album art square, Steam
+    /// banners wider still, retro games their cartridge) on a common baseline. The highlighted tile grows a little in a
+    /// gold frame. LB / RB move between the chips.
     /// </summary>
     public sealed partial class MainPage : Page
     {
@@ -24,26 +25,13 @@ namespace Shelf
         List<Item> shown = new List<Item>();
         bool focusedOnce;
 
-        /// <summary>A section of the sidebar that shows posters: a category, or a genre.</summary>
+        /// <summary>A category chip: a kind of thing, or a genre.</summary>
         sealed class Section { public string Name; public string Glyph; public Func<Item, bool> Keep; public Button Row; }
         readonly List<Section> sections = new List<Section>();
         int category;
-        readonly List<Button> genreRows = new List<Button>();
-        TextBlock genresHeader;
 
-        static readonly SolidColorBrush RowOn = new SolidColorBrush(Color.FromArgb(255, 0xEE, 0xEE, 0xEE));
-        static readonly SolidColorBrush RowOnText = new SolidColorBrush(Color.FromArgb(255, 0x1C, 0x1C, 0x1E));
-        static readonly SolidColorBrush RowOffText = new SolidColorBrush(Color.FromArgb(255, 0xE6, 0xE6, 0xE6));
-        static readonly SolidColorBrush Clear = new SolidColorBrush(Colors.Transparent);
-
-
-        Button Row(string glyph, string name)
-        {
-            var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 20 };
-            panel.Children.Add(new FontIcon { Glyph = glyph, FontSize = 22, Width = 28 });
-            panel.Children.Add(new TextBlock { Text = name, FontSize = 24, VerticalAlignment = VerticalAlignment.Center });
-            return new Button { Content = panel, Style = (Style)Resources["SideRow"] };
-        }
+        static SolidColorBrush Hex(uint argb) => new SolidColorBrush(Color.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb));
+        static readonly SolidColorBrush ChipOn = Hex(0xFF2E2816), ChipOff = Hex(0xFF242424), Gold = Hex(0xFFF0B429), Dim = Hex(0xFF9E9E9E), Clear = new SolidColorBrush(Colors.Transparent);
 
         public MainPage()
         {
@@ -56,53 +44,50 @@ namespace Shelf
                                         Keep = kinds == null ? (Func<Item, bool>)(x => true) : x => kinds.Contains(x.Kind) };
                 AddSection(sec);
             }
-            Side.Children.Add(new Border { Height = 18 });
-            foreach (var (glyph, name, click) in new (string, string, RoutedEventHandler)[]
-            {
-                ("\uE714", "Live TV", LiveTv_Click), ("\uE805", "Sports", Sports_Click), ("\uE710", "Add media", Add_Click),
-            })
-            {
-                var b = Row(glyph, name);
-                b.Click += click;
-                Side.Children.Add(b);
-            }
-            genresHeader = new TextBlock { Text = "Genres", FontSize = 20, Foreground = (Brush)Application.Current.Resources["ShelfMuted"], Margin = new Thickness(26, 26, 0, 8), Visibility = Visibility.Collapsed };
-            Side.Children.Add(genresHeader);
             Window.Current.CoreWindow.KeyDown += (s, e) =>
             {
                 if (Frame?.Content != this) return;
-                if (e.VirtualKey == VirtualKey.GamepadRightShoulder) { e.Handled = true; Select((category + 1) % sections.Count); }
-                else if (e.VirtualKey == VirtualKey.GamepadLeftShoulder) { e.Handled = true; Select((category + sections.Count - 1) % sections.Count); }
+                if (e.VirtualKey == VirtualKey.GamepadRightShoulder) { e.Handled = true; Step(+1); }
+                else if (e.VirtualKey == VirtualKey.GamepadLeftShoulder) { e.Handled = true; Step(-1); }
             };
+        }
+
+        /// <summary>LB / RB: the previous / next chip that's showing.</summary>
+        void Step(int by)
+        {
+            for (int n = 1; n <= sections.Count; n++)
+            {
+                var i = ((category + by * n) % sections.Count + sections.Count) % sections.Count;
+                if (sections[i].Row.Visibility == Visibility.Visible) { Select(i); return; }
+            }
         }
 
         void AddSection(Section sec)
         {
-            var b = Row(sec.Glyph, sec.Name);
+            var b = new Button { Content = sec.Name, Style = (Style)Resources["Chip"] };
             var index = sections.Count;
-            b.Click += (s, e) => Select(index);
-            // Like the Apple TV app: moving onto a section shows it straight away.
-            b.GotFocus += (s, e) => { if (category != index) Select(index, keepFocus: true); };
+            // As on Android: A on a chip shows it.
+            b.Click += (s, e) => { if (category != index) Select(index, keepFocus: true); };
             sec.Row = b;
             sections.Add(sec);
-            Side.Children.Add(b);
+            Tabs.Children.Add(b);
         }
 
-        /// <summary>The genres of your movies (from TMDB), under "Genres" in the sidebar.</summary>
+        bool IsGenre(Section x) => x.Glyph == "\uE8EC";
+
+        /// <summary>The genres of your movies (from TMDB), as chips after the categories.</summary>
         void UpdateGenres()
         {
             var genres = all.SelectMany(Library.GenresOf).Distinct().OrderBy(g => g).ToList();
-            var have = sections.Where(x => x.Glyph == "\uE8EC").Select(x => x.Name).ToList();
+            var have = sections.Where(IsGenre).Select(x => x.Name).ToList();
             if (genres.SequenceEqual(have)) return;
-            // Rebuild the genre rows (the categories before them stay).
-            foreach (var sec in sections.Where(x => x.Glyph == "\uE8EC").ToList()) { Side.Children.Remove(sec.Row); sections.Remove(sec); }
+            foreach (var sec in sections.Where(IsGenre).ToList()) { Tabs.Children.Remove(sec.Row); sections.Remove(sec); }
             if (category >= sections.Count) category = 0;
             foreach (var g in genres)
             {
                 var name = g;
                 AddSection(new Section { Name = name, Glyph = "\uE8EC", Keep = x => Library.GenresOf(x).Contains(name) });
             }
-            genresHeader.Visibility = genres.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         protected override async void OnNavigatedTo(NavigationEventArgs e)
@@ -137,10 +122,14 @@ namespace Shelf
             category = index;
             for (int i = 0; i < sections.Count; i++)
             {
-                sections[i].Row.Background = i == index ? RowOn : Clear;
-                sections[i].Row.Foreground = i == index ? RowOnText : RowOffText;
+                var on = i == index;
+                sections[i].Row.Background = on ? ChipOn : ChipOff;
+                sections[i].Row.BorderBrush = on ? Gold : Clear;
+                sections[i].Row.Foreground = on ? Gold : Dim;
+                // Like Android, only the kinds you have (Recently Added and All always).
+                sections[i].Row.Visibility = i < 2 || on || all.Any(sections[i].Keep) ? Visibility.Visible : Visibility.Collapsed;
             }
-            if (!keepFocus) sections[index].Row.StartBringIntoView();
+            sections[index].Row.StartBringIntoView();
             var sec = sections[index];
             openGroup = null;
             shown = Seasons.Group(all.Where(sec.Keep).ToList());
@@ -268,7 +257,7 @@ namespace Shelf
 
         void CoverGrid_GotFocus(object sender, RoutedEventArgs e)
         {
-            Zoom(e.OriginalSource as GridViewItem, 1.06);
+            Zoom(e.OriginalSource as GridViewItem, 1.08);
             if ((e.OriginalSource as GridViewItem)?.Content is Item it)
             {
                 foreach (var x in shown) if (x.Focused && x != it) x.Focused = false;

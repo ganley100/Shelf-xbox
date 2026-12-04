@@ -47,6 +47,7 @@ namespace Shelf
             {
                 var a = Art;
                 if (a != null && a.PixelWidth > 0 && a.PixelHeight > 0) return Math.Max(0.3, Math.Min(3.5, a.PixelWidth / (double)a.PixelHeight));
+                if (IsGame) return Cartridge.Aspect(SystemShort); // the system's own cartridge shape, as on Android
                 switch (Shape)
                 {
                     case Shape.Wide: return 16.0 / 9;
@@ -58,7 +59,10 @@ namespace Shelf
         }
         public double ArtWidth => Aspect >= SlotW / SlotH ? SlotW : Math.Round(SlotH * Aspect);
         public double ArtHeight => Aspect >= SlotW / SlotH ? Math.Round(SlotW / Aspect) : SlotH;
-        void RaiseArt() { Raise(nameof(Art)); Raise(nameof(ArtWidth)); Raise(nameof(ArtHeight)); Raise(nameof(PcBannerTileVisibility)); }
+        /// <summary>The picture plus the 4 dp (8 px) frame that turns gold when highlighted, as on Android.</summary>
+        public double FrameWidth => ArtWidth + 16;
+        public double FrameHeight => ArtHeight + 16;
+        void RaiseArt() { Raise(nameof(Art)); Raise(nameof(ArtWidth)); Raise(nameof(ArtHeight)); Raise(nameof(FrameWidth)); Raise(nameof(FrameHeight)); Raise(nameof(PcBannerTileVisibility)); }
 
         /// <summary>The tile's shape: movies, shows and books are posters; recordings, sports and photos 16:9 thumbnails;
         /// music square; PC games Steam-style banners.</summary>

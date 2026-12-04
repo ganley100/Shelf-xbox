@@ -5,135 +5,167 @@
     Background="#2A2A2C">
 
     <Page.Resources>
-        <!-- A row in the sidebar: an icon and a name; the chosen one is white with dark text (Apple TV style). -->
-        <Style x:Key="SideRow" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#E6E6E6"/>
+        <!-- As on the Android TV version: round pills, grey (#2A2A2A) with light text, gold with dark text when highlighted. -->
+        <Style x:Key="Pill" TargetType="Button">
+            <Setter Property="Background" Value="#2A2A2A"/>
+            <Setter Property="Foreground" Value="#EDEDED"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="CornerRadius" Value="30"/>
-            <Setter Property="Padding" Value="26,12"/>
-            <Setter Property="FontSize" Value="24"/>
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-            <Setter Property="HorizontalContentAlignment" Value="Left"/>
-            <Setter Property="FocusVisualPrimaryBrush" Value="White"/>
-            <Setter Property="FocusVisualPrimaryThickness" Value="3"/>
-            <Setter Property="FocusVisualSecondaryThickness" Value="0"/>
-        </Style>
-        <!-- Every item in the same slot, like the Android TV version (142x207 dp there, 284x414 here at 1080p): its picture
-             as large as fits 268x398 at its own shape (posters tall, thumbnails wide, album art square, Steam banners
-             wider still), standing on a common baseline like books on a shelf. -->
-        <DataTemplate x:Key="ShelfTile" x:DataType="local:Item">
-            <Grid Width="284" Height="414">
-                <Grid Width="{x:Bind ArtWidth, Mode=OneWay}" Height="{x:Bind ArtHeight, Mode=OneWay}" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                      Margin="0,0,0,8" CornerRadius="10" Background="#3A3A3C">
-                    <!-- The picture, at its own shape -->
-                    <Image Source="{x:Bind Art, Mode=OneWay}" Stretch="Fill"/>
-
-                    <!-- Drawn tile (books, videos, music… without a picture yet) -->
-                    <Grid Background="{x:Bind TileBrush}" Visibility="{x:Bind BookTileVisibility, Mode=OneWay}">
-                        <Border BorderBrush="#66FFFFFF" BorderThickness="2" Margin="10"/>
-                        <TextBlock Text="{x:Bind Title}" FontFamily="Georgia" FontSize="24" FontWeight="Bold" TextWrapping="Wrap"
-                                   TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="22"
-                                   MaxLines="6" TextTrimming="CharacterEllipsis"/>
-                    </Grid>
-
-                    <!-- Recorded game: the cable-style 16:9 game thumbnail in the teams' colours -->
-                    <local:GamePoster Visibility="{x:Bind MatchupVisibility, Mode=OneWay}" ShowLeague="{x:Bind LeagueStyle}" League="{x:Bind LeagueUpper}" TeamA="{x:Bind Away}" TeamB="{x:Bind Home}"
-                                      Middle="{x:Bind SepUpper}" LogoA="{x:Bind LogoA, Mode=OneWay}" LogoB="{x:Bind LogoB, Mode=OneWay}" Footer="{x:Bind PosterFooter}"/>
-
-                    <!-- Game: a game-box with the system's band -->
-                    <Grid Background="{x:Bind CartridgeColor}" Visibility="{x:Bind CartridgeVisibility, Mode=OneWay}">
-                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                        <Border Background="{x:Bind SystemColor}" Padding="12,10">
-                            <TextBlock Text="{x:Bind SystemLabel}" Foreground="White" FontSize="14" FontWeight="Bold" CharacterSpacing="80" TextTrimming="CharacterEllipsis"/>
-                        </Border>
-                        <Grid Grid.Row="1" Background="#F2EFE6" Margin="12" CornerRadius="4">
-                            <TextBlock Text="{x:Bind Title}" Foreground="#222222" FontSize="22" FontWeight="Bold" TextWrapping="Wrap"
-                                       Margin="14" MaxLines="6" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" TextAlignment="Center"/>
+            <Setter Property="FontSize" Value="34"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Padding" Value="44,20"/>
+            <Setter Property="UseSystemFocusVisuals" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="Bg" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                              BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="999">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal"/>
+                                    <VisualState x:Name="PointerOver"/>
+                                    <VisualState x:Name="Pressed"/>
+                                    <VisualState x:Name="Disabled"/>
+                                </VisualStateGroup>
+                                <VisualStateGroup x:Name="FocusStates">
+                                    <VisualState x:Name="Focused">
+                                        <VisualState.Setters>
+                                            <Setter Target="Bg.Background" Value="#F0B429"/>
+                                            <Setter Target="Bg.BorderBrush" Value="#F0B429"/>
+                                            <Setter Target="Text.Foreground" Value="#141414"/>
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="PointerFocused"/>
+                                    <VisualState x:Name="Unfocused"/>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter x:Name="Text" Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                                              FontSize="{TemplateBinding FontSize}" FontWeight="{TemplateBinding FontWeight}"
+                                              Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Grid>
-                    </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- A category chip (Android's tabs): dim on #242424; the chosen one gold-edged with gold text; highlighted solid gold. -->
+        <Style x:Key="Chip" TargetType="Button" BasedOn="{StaticResource Pill}">
+            <Setter Property="Background" Value="#242424"/>
+            <Setter Property="Foreground" Value="#9E9E9E"/>
+            <Setter Property="FontSize" Value="30"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="Padding" Value="36,14"/>
+            <Setter Property="BorderThickness" Value="4"/>
+        </Style>
+        <!-- Every item in the same slot as the Android TV version's (142x207 dp there, 284x414 here at 1080p): its picture
+             as large as fits 268x398 at its own shape (posters tall, thumbnails wide, album art square, Steam banners wider
+             still, retro games their cartridge's shape) in a frame that turns gold when highlighted, standing on a common
+             baseline like books on a shelf. -->
+        <DataTemplate x:Key="ShelfTile" x:DataType="local:Item">
+            <Grid Width="284" Height="414" Margin="0,20,0,36">
+                <Grid Width="{x:Bind FrameWidth, Mode=OneWay}" Height="{x:Bind FrameHeight, Mode=OneWay}" HorizontalAlignment="Center" VerticalAlignment="Bottom" CornerRadius="18">
+                    <!-- The gold focus frame -->
+                    <Border Background="#F0B429" Visibility="{x:Bind FocusVisibility, Mode=OneWay}"/>
+                    <Grid Margin="8" CornerRadius="12" Background="#2A2A2A">
+                        <!-- The picture, at its own shape -->
+                        <Image Source="{x:Bind Art, Mode=OneWay}" Stretch="Fill"/>
 
-                    <!-- PC game without its banner yet: the name on a drawn banner -->
-                    <Grid Background="{x:Bind TileBrush}" Visibility="{x:Bind PcBannerTileVisibility, Mode=OneWay}">
-                        <TextBlock Text="{x:Bind Title}" FontSize="20" FontWeight="Bold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
-                                   VerticalAlignment="Center" Margin="16,0,16,0"/>
-                    </Grid>
+                        <!-- Drawn tile (books, videos, music… without a picture yet) -->
+                        <Grid Background="{x:Bind TileBrush}" Visibility="{x:Bind BookTileVisibility, Mode=OneWay}">
+                            <Border BorderBrush="#66FFFFFF" BorderThickness="2" Margin="10"/>
+                            <TextBlock Text="{x:Bind Title}" FontFamily="Georgia" FontSize="24" FontWeight="Bold" TextWrapping="Wrap"
+                                       TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="22"
+                                       MaxLines="6" TextTrimming="CharacterEllipsis"/>
+                        </Grid>
 
-                    <!-- A movie edition's banner: DIRECTOR'S CUT, NOIR EDITION… -->
-                    <Border VerticalAlignment="Bottom" Background="#E6000000" BorderBrush="{StaticResource ShelfAccent}" BorderThickness="0,2,0,0"
-                            Padding="8,6" Visibility="{x:Bind EditionBannerVisibility, Mode=OneWay}">
-                        <TextBlock Text="{x:Bind EditionBanner}" FontSize="13" FontWeight="Black" CharacterSpacing="120" Foreground="{StaticResource ShelfAccent}"
-                                   TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                    </Border>
-                    <!-- Corner badge: the kind, the system, the store, or a season's episode count -->
-                    <Border Background="#E6111111" CornerRadius="12" Padding="8,2" Margin="0,7,7,0" HorizontalAlignment="Right" VerticalAlignment="Top">
-                        <TextBlock Text="{x:Bind BadgeText}" FontSize="13" FontWeight="Bold" Foreground="White"/>
-                    </Border>
-                    <!-- PC games: how well Tiramisu runs it -->
-                    <Border Background="{x:Bind CompatBrush}" CornerRadius="12" Padding="8,2" Margin="0,0,7,7" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                            Visibility="{x:Bind CompatVisibility}">
-                        <TextBlock Text="{x:Bind CompatLabel}" FontSize="12" FontWeight="Bold" CharacterSpacing="40" Foreground="White"/>
-                    </Border>
-                    <!-- The highlighted tile: a white edge (it also grows a little) -->
-                    <Border BorderBrush="White" BorderThickness="4" CornerRadius="10" Visibility="{x:Bind FocusVisibility, Mode=OneWay}"/>
+                        <!-- Recorded game: the cable-style 16:9 game thumbnail in the teams' colours -->
+                        <local:GamePoster Visibility="{x:Bind MatchupVisibility, Mode=OneWay}" ShowLeague="{x:Bind LeagueStyle}" League="{x:Bind LeagueUpper}" TeamA="{x:Bind Away}" TeamB="{x:Bind Home}"
+                                          Middle="{x:Bind SepUpper}" LogoA="{x:Bind LogoA, Mode=OneWay}" LogoB="{x:Bind LogoB, Mode=OneWay}" Footer="{x:Bind PosterFooter}"/>
+
+                        <!-- Retro game: its system's cartridge with the title on the label, as on Android -->
+                        <local:Cartridge Item="{x:Bind}" Visibility="{x:Bind CartridgeVisibility, Mode=OneWay}"/>
+
+                        <!-- PC game without its banner yet: the name on a drawn banner -->
+                        <Grid Background="{x:Bind TileBrush}" Visibility="{x:Bind PcBannerTileVisibility, Mode=OneWay}">
+                            <TextBlock Text="{x:Bind Title}" FontSize="20" FontWeight="Bold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" Margin="16,0,16,0"/>
+                        </Grid>
+
+                        <!-- A movie edition's banner: DIRECTOR'S CUT, NOIR EDITION… -->
+                        <Border VerticalAlignment="Bottom" Background="#E6000000" BorderBrush="#F0B429" BorderThickness="0,2,0,0"
+                                Padding="8,6" Visibility="{x:Bind EditionBannerVisibility, Mode=OneWay}">
+                            <TextBlock Text="{x:Bind EditionBanner}" FontSize="13" FontWeight="Black" CharacterSpacing="120" Foreground="#F0B429"
+                                       TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        </Border>
+                        <!-- Corner badge, as on Android: the kind, the system, the store, or a season's episode count -->
+                        <Border Background="#B3000000" CornerRadius="999" Padding="14,2" Margin="0,10,10,0" HorizontalAlignment="Right" VerticalAlignment="Top">
+                            <TextBlock Text="{x:Bind BadgeText}" FontSize="20" FontWeight="Bold" Foreground="White"/>
+                        </Border>
+                        <!-- PC games: how well Tiramisu runs it -->
+                        <Border Background="{x:Bind CompatBrush}" CornerRadius="999" Padding="12,2" Margin="0,0,10,10" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                Visibility="{x:Bind CompatVisibility}">
+                            <TextBlock Text="{x:Bind CompatLabel}" FontSize="17" FontWeight="Bold" CharacterSpacing="40" Foreground="White"/>
+                        </Border>
+                    </Grid>
                 </Grid>
             </Grid>
         </DataTemplate>
     </Page.Resources>
 
-    <Grid Padding="64,48,72,0">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="360"/>
-            <ColumnDefinition Width="*"/>
-        </Grid.ColumnDefinitions>
+    <!-- The Android TV version's library, 1:1 (its dp doubled for 1080p): the name and the pills on top, the category
+         chips, the line about the highlighted item, then the shelf. -->
+    <Grid Background="#121212" Padding="96,54,96,0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
 
-        <!-- Sidebar: the library's name, its sections, Live TV and Sports, and genres -->
         <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
-            <StackPanel>
-                <Border Background="#3A3A3C" CornerRadius="30" Padding="22,10" HorizontalAlignment="Left">
-                    <StackPanel Orientation="Horizontal" Spacing="12">
-                        <FontIcon Glyph="&#xE8F1;" FontSize="22"/>
-                        <TextBlock Text="Shelf Ultimate Edition" FontSize="24" FontWeight="SemiBold"/>
-                    </StackPanel>
-                </Border>
-                <TextBlock x:Name="Subtitle" FontSize="18" Foreground="{StaticResource ShelfMuted}" Margin="8,10,0,18" TextWrapping="Wrap"/>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock FontFamily="Georgia" FontSize="60" FontWeight="Bold" Foreground="#EDEDED">
+                    <Run Text="Shelf"/><Run Text=" Ultimate Edition" FontSize="34" Foreground="#F0B429"/>
+                </TextBlock>
+                <TextBlock x:Name="Subtitle" FontSize="28" Foreground="#9E9E9E"/>
             </StackPanel>
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" Padding="0,0,24,40">
-                <StackPanel x:Name="Side" Spacing="4"/>
-            </ScrollViewer>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="24" VerticalAlignment="Center">
+                <Button Style="{StaticResource Pill}" Content="Live TV" Click="LiveTv_Click"/>
+                <Button Style="{StaticResource Pill}" Content="Sports" Click="Sports_Click"/>
+                <Button Style="{StaticResource Pill}" Content="+  Add media" Click="Add_Click"/>
+            </StackPanel>
         </Grid>
 
-        <!-- The tiles: every picture at its own shape, in Android-sized slots -->
-        <Grid Grid.Column="1" Margin="24,0,0,0">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
-            <!-- What's highlighted: "Title · 2024 · Movie" -->
-            <TextBlock x:Name="DetailLine" FontSize="24" Foreground="#BDBDBD" Margin="2,10,0,14" TextTrimming="CharacterEllipsis" MaxLines="1"/>
+        <!-- Category chips: All, Movies, PC Games, Games, Books… (only the kinds you have) -->
+        <ScrollViewer x:Name="TabsScroll" Grid.Row="1" Margin="0,32,0,0" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
+                      VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="Tabs" Orientation="Horizontal" Spacing="20"/>
+        </ScrollViewer>
 
-            <!-- Five slots to a row, like the Android TV version -->
-            <GridView x:Name="CoverGrid" Grid.Row="1" ItemTemplate="{StaticResource ShelfTile}" IsItemClickEnabled="True" ItemClick="CoverGrid_ItemClick" SelectionMode="None"
-                      ContainerContentChanging="CoverGrid_ContainerContentChanging" GotFocus="CoverGrid_GotFocus" LostFocus="CoverGrid_LostFocus"
-                      Padding="0,0,0,60">
-                <GridView.ItemsPanel>
-                    <ItemsPanelTemplate><ItemsWrapGrid Orientation="Horizontal" ItemWidth="285" ItemHeight="420"/></ItemsPanelTemplate>
-                </GridView.ItemsPanel>
-                <GridView.ItemContainerStyle>
-                    <Style TargetType="GridViewItem">
-                        <Setter Property="Margin" Value="0"/>
-                        <Setter Property="Padding" Value="0"/>
-                        <Setter Property="UseSystemFocusVisuals" Value="False"/>
-                    </Style>
-                </GridView.ItemContainerStyle>
-            </GridView>
+        <!-- What's highlighted: "Title · 2024 · Movie" -->
+        <TextBlock x:Name="DetailLine" Grid.Row="2" FontSize="34" Foreground="#EDEDED" Margin="0,28,0,0" TextTrimming="CharacterEllipsis" MaxLines="1"/>
 
-            <TextBlock x:Name="Empty" Grid.Row="1" FontSize="26" TextWrapping="Wrap" Foreground="{StaticResource ShelfMuted}"
-                       Visibility="Collapsed" Margin="0,24,0,0" MaxWidth="1100" HorizontalAlignment="Left"/>
-        </Grid>
+        <!-- Five slots to a row, like the Android TV version -->
+        <GridView x:Name="CoverGrid" Grid.Row="3" ItemTemplate="{StaticResource ShelfTile}" IsItemClickEnabled="True" ItemClick="CoverGrid_ItemClick" SelectionMode="None"
+                  ContainerContentChanging="CoverGrid_ContainerContentChanging" GotFocus="CoverGrid_GotFocus" LostFocus="CoverGrid_LostFocus"
+                  Margin="0,8,0,0" Padding="0,0,0,54">
+            <GridView.ItemsPanel>
+                <ItemsPanelTemplate><ItemsWrapGrid Orientation="Horizontal" ItemWidth="345" ItemHeight="470"/></ItemsPanelTemplate>
+            </GridView.ItemsPanel>
+            <GridView.ItemContainerStyle>
+                <Style TargetType="GridViewItem">
+                    <Setter Property="Margin" Value="0"/>
+                    <Setter Property="Padding" Value="0"/>
+                    <Setter Property="UseSystemFocusVisuals" Value="False"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                </Style>
+            </GridView.ItemContainerStyle>
+        </GridView>
+
+        <TextBlock x:Name="Empty" Grid.Row="3" FontSize="30" TextWrapping="Wrap" Foreground="#9E9E9E"
+                   Visibility="Collapsed" Margin="0,24,0,0" MaxWidth="1200" HorizontalAlignment="Left"/>
     </Grid>
 </Page>
