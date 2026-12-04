@@ -33,6 +33,32 @@ namespace Shelf
         public Windows.UI.Xaml.Media.SolidColorBrush StoreBrush => Brush(Store == "STEAM" ? 0xE61B2838 : Store == "GOG" ? 0xE6772CA3 : 0xE6303036);
         /// <summary>A PC game without art yet: its name on a drawn banner.</summary>
         public Windows.UI.Xaml.Visibility BannerTileVisibility => Vis(cover == null);
+        public Windows.UI.Xaml.Visibility PcBannerTileVisibility => Vis(cover == null && Kind == Kind.PcGame);
+        public Windows.UI.Xaml.Visibility CompatVisibility => Vis(Kind == Kind.PcGame);
+
+        // ---- the Android-style slot: the picture as large as fits 268x398 at its own shape ----
+        public const double SlotW = 268, SlotH = 398;
+        /// <summary>The picture shown: the 16:9 thumbnail when there is one, else the cover.</summary>
+        public BitmapImage Art => wide ?? cover;
+        /// <summary>Width / height of the picture; before it arrives, the usual shape for the kind.</summary>
+        double Aspect
+        {
+            get
+            {
+                var a = Art;
+                if (a != null && a.PixelWidth > 0 && a.PixelHeight > 0) return Math.Max(0.3, Math.Min(3.5, a.PixelWidth / (double)a.PixelHeight));
+                switch (Shape)
+                {
+                    case Shape.Wide: return 16.0 / 9;
+                    case Shape.Square: return 1;
+                    case Shape.Banner: return 460.0 / 215;
+                    default: return 2.0 / 3;
+                }
+            }
+        }
+        public double ArtWidth => Aspect >= SlotW / SlotH ? SlotW : Math.Round(SlotH * Aspect);
+        public double ArtHeight => Aspect >= SlotW / SlotH ? Math.Round(SlotW / Aspect) : SlotH;
+        void RaiseArt() { Raise(nameof(Art)); Raise(nameof(ArtWidth)); Raise(nameof(ArtHeight)); Raise(nameof(PcBannerTileVisibility)); }
 
         /// <summary>The tile's shape: movies, shows and books are posters; recordings, sports and photos 16:9 thumbnails;
         /// music square; PC games Steam-style banners.</summary>
@@ -84,6 +110,7 @@ namespace Shelf
             set
             {
                 wide = value;
+                RaiseArt();
                 foreach (var n in new[] { nameof(Wide), nameof(WideVisibility), nameof(PosterInThumbVisibility), nameof(LogoArtVisibility), nameof(TitleOnThumbVisibility),
                                           nameof(BookTileVisibility), nameof(CartridgeVisibility), nameof(MatchupVisibility) }) Raise(n);
             }
@@ -123,6 +150,7 @@ namespace Shelf
             set
             {
                 cover = value;
+                RaiseArt();
                 PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Cover)));
                 PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(TileVisibility)));
                 PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(BookTileVisibility)));

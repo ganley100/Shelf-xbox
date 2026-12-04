@@ -12,11 +12,11 @@ using Windows.UI.Xaml.Navigation;
 namespace Shelf
 {
     /// <summary>
-    /// Shelf Ultimate Edition's library, laid out like the Apple TV app's: a sidebar (Recently Added, Movies, TV Shows,
-    /// Recordings…, PC Games, Games, Books, Music…, Live TV, Sports, Add media, and the genres of your movies) and the
-    /// tiles, each kind at its own size: posters for movies, shows and books, 16:9 thumbnails for recordings and sports,
-    /// square art for music, 460x215 banners for Steam and GOG games. The highlighted tile zooms in quickly with a white
-    /// edge. LB / RB move between the sections.
+    /// Shelf Ultimate Edition's library: a sidebar (Recently Added, All, Movies, TV Shows, Recordings…, PC Games, Games,
+    /// Books, Music…, Live TV, Sports, Add media, and the genres of your movies) and the tiles, five to a row in slots the
+    /// size of the Android TV version's, each picture at its own shape (posters tall, thumbnails wide, album art square,
+    /// Steam banners wider still) on a common baseline. The highlighted tile zooms in quickly with a white edge. LB / RB
+    /// move between the sections.
     /// </summary>
     public sealed partial class MainPage : Page
     {
@@ -163,46 +163,10 @@ namespace Shelf
             }
         }
 
-        bool mixedOn;
-        int showId;
-        /// <summary>The grid showing now: the wrap grid (one shape) or the mixed one.</summary>
-        GridView Tiles => mixedOn ? MixedGrid : CoverGrid;
+        /// <summary>The tile grid: every item in the same Android-sized slot, its picture at its own shape.</summary>
+        GridView Tiles => CoverGrid;
 
-        /// <summary>
-        /// Shows the tiles: a fast virtualized wrap grid when they're all one shape (sized for that shape), else the
-        /// mixed grid with each tile at its own size. The mixed grid doesn't virtualize, so its pictures are loaded
-        /// here, one after another.
-        /// </summary>
-        void Show(List<Item> items)
-        {
-            mixedOn = items.Select(x => x.Shape).Distinct().Count() > 1;
-            var id = ++showId;
-            CoverGrid.Visibility = mixedOn ? Visibility.Collapsed : Visibility.Visible;
-            MixedGrid.Visibility = mixedOn ? Visibility.Visible : Visibility.Collapsed;
-            (mixedOn ? CoverGrid : MixedGrid).ItemsSource = null;
-            if (!mixedOn && CoverGrid.ItemsPanelRoot is ItemsWrapGrid wrap && items.Count > 0)
-            {
-                // Each shape's tile plus its 15px margins.
-                switch (items[0].Shape)
-                {
-                    case Shape.Banner: wrap.ItemWidth = 470; wrap.ItemHeight = 236; break;
-                    case Shape.Wide: wrap.ItemWidth = 350; wrap.ItemHeight = 272; break;
-                    case Shape.Square: wrap.ItemWidth = 270; wrap.ItemHeight = 332; break;
-                    default: wrap.ItemWidth = 230; wrap.ItemHeight = 330; break;
-                }
-            }
-            Tiles.ItemsSource = items;
-            if (mixedOn) { var _ = LoadAllAsync(items, id); }
-        }
-
-        async System.Threading.Tasks.Task LoadAllAsync(List<Item> items, int id)
-        {
-            foreach (var it in items.ToList())
-            {
-                if (id != showId) return; // another section is showing
-                try { await Library.LoadCoverAsync(it); } catch { }
-            }
-        }
+        void Show(List<Item> items) => CoverGrid.ItemsSource = items;
 
         void LiveTv_Click(object sender, RoutedEventArgs e) => Frame.Navigate(typeof(LiveTvPage));
         void Sports_Click(object sender, RoutedEventArgs e) => Frame.Navigate(typeof(SportsPage));
@@ -304,8 +268,7 @@ namespace Shelf
 
         void CoverGrid_GotFocus(object sender, RoutedEventArgs e)
         {
-            var shape = ((e.OriginalSource as GridViewItem)?.Content as Item)?.Shape ?? Shape.Poster;
-            Zoom(e.OriginalSource as GridViewItem, shape == Shape.Banner ? 1.06 : shape == Shape.Wide ? 1.08 : 1.1);
+            Zoom(e.OriginalSource as GridViewItem, 1.06);
             if ((e.OriginalSource as GridViewItem)?.Content is Item it)
             {
                 foreach (var x in shown) if (x.Focused && x != it) x.Focused = false;
