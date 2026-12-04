@@ -348,8 +348,8 @@ namespace Shelf
                         if (await warn.ShowAsync() != ContentDialogResult.Primary) break;
                     }
                     if (!await PcGames.PlayAsync(it))
-                        await new MessageDialog("The PC game engine (Tiramisu) isn't in this build of Shelf Ultimate Edition yet, so the game can't start. " +
-                                                "Install the newest Shelf Ultimate Edition release.", it.Title).ShowAsync();
+                        await new MessageDialog("PC games play in the games app (Chris Game Library), which isn't installed. " +
+                                                "Install its newest release, then try again.", it.Title).ShowAsync();
                     break;
                 default:
                     await new MessageDialog("Shelf can't open this file.", it.Title).ShowAsync();

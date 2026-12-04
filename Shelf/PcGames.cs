@@ -19,7 +19,7 @@ namespace Shelf
     {
         public const string DefaultRoot = @"D:\DevelopmentFiles\TiramisuGames";
 
-        /// <summary>The engine's protocol, declared on the engine app in the same package.</summary>
+        /// <summary>The games app's protocol (Chris Game Library declares it; Shelf only calls it).</summary>
         public const string Protocol = "shelfue-play";
 
         /// <summary>Where Tiramisu keeps games: its settings' games_storage_root, the default folder, and its own LocalState\games.</summary>
@@ -333,8 +333,10 @@ namespace Shelf
                       "&dir=" + Uri.EscapeDataString(it.Path ?? "");
             try
             {
-                var opts = new Windows.System.LauncherOptions { TargetApplicationPackageFamilyName = Windows.ApplicationModel.Package.Current.Id.FamilyName };
-                return await Windows.System.Launcher.LaunchUriAsync(new Uri(uri), opts);
+                // The games app (Chris Game Library, its own app with its own tile) answers shelfue-play:.
+                var u = new Uri(uri);
+                if (await Windows.System.Launcher.QueryUriSupportAsync(u, Windows.System.LaunchQuerySupportType.Uri) != Windows.System.LaunchQuerySupportStatus.Available) return false;
+                return await Windows.System.Launcher.LaunchUriAsync(u);
             }
             catch { return false; }
         }
