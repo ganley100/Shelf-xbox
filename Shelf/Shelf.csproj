@@ -79,6 +79,7 @@
     <Content Include="Assets\Square44x44Logo.png" />
     <Content Include="Assets\StoreLogo.png" />
     <Content Include="Assets\Wide310x150Logo.png" />
+    <Content Include="Assets\Sounds\*.wav" />
     <Content Include="Properties\Default.rd.xml" />
     <!-- Emulator cores (built by the Cores workflow, unpacked here by the Xbox build). -->
     <Content Include="Cores\*.dll" />
